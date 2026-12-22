@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>核爆披薩</title>
+<meta name="description" content="用核彈把披薩烤到剛剛好！選一個爆點、按下紅色按鈕：太近會化灰，太遠會沒熟。每題兩發，一發全中是 Strike，補中是 Spare，還要小心別融掉冰淇淋。共五題，五分鐘就能玩完。">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="五分鐘小遊戲">
+<meta property="og:title" content="核爆披薩">
+<meta property="og:description" content="用核彈把披薩烤到剛剛好！選一個爆點、按下紅色按鈕：太近會化灰，太遠會沒熟。每題兩發，一發全中是 Strike，補中是 Spare，還要小心別融掉冰淇淋。共五題，五分鐘就能玩完。">
+<meta property="og:url" content="https://spines2517.github.io/nuke-pizza/">
+<meta property="og:image" content="https://spines2517.github.io/nuke-pizza/cover.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#d92818">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;900&display=swap">
+<style>
+:root{color-scheme:light;--bg:#ffc933;--ink:#2b130c;--red:#d92818;--ash:#7d7a78;--burnt:#e2571e;--perfect:#1f8a3b;--raw:#ffe27a}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.5 "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;overflow-x:clip}
+main{height:100%;max-width:1240px;margin:auto;padding:clamp(6px,1.6vh,16px) 12px;display:flex;flex-direction:column}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:4px solid #1450c8;outline-offset:3px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<style>
+header{display:flex;flex-wrap:wrap;align-items:center;gap:0 14px;margin-bottom:clamp(4px,1.2vh,12px);flex:none}
+h1{font-size:clamp(24px,6vh,46px);font-weight:900;line-height:1.05;margin:0}
+header p{margin:0;flex:1 1 260px;line-height:1.35}
+#frames{list-style:none;display:flex;gap:4px;margin:0 0 2px;padding:0}
+#frames li{width:32px;height:32px;border:3px solid var(--ink);border-radius:7px;display:grid;place-items:center;font-weight:900;font-size:19px;line-height:1}
+#frames .now{background:#fff}#frames .strike{background:var(--red);color:#fff}#frames .spare{background:var(--perfect);color:#fff}#frames .miss{background:var(--ink);color:#fff}
+@media(max-width:600px){header p{flex-basis:100%}#frames li{width:28px;height:28px;font-size:17px}}
+#map{display:block;width:100%;flex:1 1 0;min-height:0;border:8px solid var(--ink);border-bottom:0;border-radius:20px 20px 0 0;background:#e8b56d;touch-action:none;cursor:crosshair;user-select:none;-webkit-user-select:none}
+#map.ask{border-color:#fff;animation:ask .55s infinite alternate}
+@keyframes ask{from{border-color:var(--ink)}to{border-color:#fff}}
+#map text{font-weight:900;fill:var(--ink);text-anchor:middle;pointer-events:none}
+</style>
+<header>
+<h1>核爆披薩</h1>
+<ol id="frames" aria-label="五題成績"></ol>
+<p>選一個爆點，讓五個披薩都剛好烤熟。太近會化灰，太遠會沒熟。每題兩發。</p>
+</header>
+<svg id="map" viewBox="0 0 1400 900" tabindex="0" role="application" aria-label="沙漠地圖。點擊選擇爆點，也可以用方向鍵移動。"></svg>
+<style>
+.panel{flex:none;background:var(--ink);color:#fff;border-radius:0 0 20px 20px;padding:clamp(6px,1.6vh,16px) 18px clamp(10px,2.2vh,20px);display:flex;flex-direction:column;align-items:center;gap:clamp(4px,1.2vh,10px);text-align:center}
+#msg{margin:0;font-size:17px;font-weight:900;line-height:1.35}
+#fire{--d:clamp(64px,16vh,124px);width:var(--d);height:var(--d);border-radius:50%;border:calc(var(--d)*.07) solid #f6d9a6;background:radial-gradient(circle at 38% 28%,#ff6a50,var(--red) 55%,#a8160b);color:#fff;font-size:calc(var(--d)*.2);padding:0;font-weight:900;box-shadow:0 6px 0 #0e0503;transition:transform .08s,box-shadow .08s}
+#fire:active:not(:disabled){transform:translateY(5px);box-shadow:0 1px 0 #0e0503}
+#fire:disabled{background:#74524a;color:#e2cfc9;cursor:not-allowed}
+#list{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);margin:0;padding:0}
+@media(max-width:600px){main{justify-content:center}#map{border-width:5px;border-bottom:0;max-height:110vw}.panel{padding-inline:12px}#msg{font-size:16px;min-height:2.7em;display:grid;place-items:center}}
+</style>
+<div class="panel">
+<p id="msg" role="status">先點地圖選爆點。</p>
+<button id="fire" disabled>引爆</button>
+</div>
+<ul id="list" aria-label="披薩結果"></ul>
+</main>
+<style>
+dialog{border:8px solid var(--ink);border-radius:20px;background:#fff3d6;color:var(--ink);padding:16px 20px;width:min(460px,calc(100% - 24px));max-height:calc(100% - 16px);overflow:auto;text-align:center}
+#sum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:4px 0 0}
+#sum div{background:#ffc933;border-radius:10px;padding:5px 4px}
+#sum dt{font-size:14px;line-height:1.3}#sum dd{margin:0;font-size:22px;font-weight:900;line-height:1.2}
+#since{margin-top:12px;font-weight:900}
+dialog::backdrop{background:#2b130cb0}
+dialog svg{width:min(100px,15vh);display:block;margin:0 auto 8px}
+dialog h2{font-size:34px;font-weight:900;line-height:1.1;margin:0 0 8px}
+dialog p{margin:0 0 6px}
+dialog button{margin-top:12px;background:var(--red);color:#fff;border:0;border-radius:12px;min-height:48px;padding:0 24px;font-weight:900;font-size:18px}
+</style>
+<dialog id="end" aria-labelledby="rank"><svg viewBox="-70 -70 140 140" aria-hidden="true" id="prize"></svg><h2 id="rank"></h2><p id="total"></p><p id="each"></p><p id="since"></p><dl id="sum"></dl><button id="again">再玩一次</button></dialog>
+<script>
+{
+// ---- 可調整的數值（距離單位：公里）----
+const LEVEL={w:14,h:9,count:5,gap:1.5,edge:.8,
+ area:[.15,.5],roomy:[.35,1.2], // 能全中的爆點面積（平方公里），越小越難
+ spare:[[12.2,2.1],[6,4.5],[6.7,2.7],[11.2,7.5],[10.7,1.8]]};
+const BOMB={kt:21};
+const BASE={kt:21,ash:1,burnt:3,perfect:4};
+const ROUNDS=5,ICE_FROM=3; // 共幾題；第幾題開始有冰淇淋
+const POINT={strike:2,spare:1,miss:0},MARK={strike:'X',spare:'/',miss:'–'},WORD={strike:'Strike',spare:'Spare',miss:'失手'};
+const RANKS=[[8,'核能主廚'],[4,'還算能吃'],[0,'下次請用烤箱']]; // 最低分數與評語，滿分 10
+const PAUSE=2600; // 每題結束後停留幾毫秒再自動跳下一題
+// ----------------------------------------
+const scale=Math.sqrt(BOMB.kt/BASE.kt);
+const R={ash:BASE.ash*scale,burnt:BASE.burnt*scale,perfect:BASE.perfect*scale};
+const NAME={ash:'化灰',burnt:'烤焦',perfect:'完美',raw:'沒熟'};
+const classify=d=>d<R.ash?'ash':d<R.burnt?'burnt':d<=R.perfect?'perfect':'raw';
+const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+const $=i=>document.getElementById(i),map=$('map'),U=100;
+const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const rnd=(a,b)=>a+Math.random()*(b-a);
+// 先選一個答案爆點，再把披薩撒在它的完美環內，所以每題必定有解
+function makeLevel(ice){
+ const {w,h,count,gap,edge}=LEVEL,area=ice?LEVEL.roomy:LEVEL.area,m=(R.perfect-R.burnt)*.1;
+ for(let t=0;t<3000;t++){
+  const c=[rnd(2.5,w-2.5),rnd(2,h-2)],P=[];
+  for(let k=0;k<60&&P.length<count;k++){
+   const a=rnd(0,Math.PI*2),q=rnd(R.burnt+m,R.perfect-m),p=[c[0]+q*Math.cos(a),c[1]+q*Math.sin(a)];
+   if(p[0]>edge&&p[0]<w-edge&&p[1]>edge&&p[1]<h-edge&&P.every(o=>dist(o,p)>=gap))P.push(p);
+  }
+  if(P.length<count)continue;
+  const win=[];
+  for(let x=0;x<=w;x+=.1)for(let y=0;y<=h;y+=.1)if(P.every(p=>classify(dist(p,[x,y]))==='perfect'))win.push([x,y]);
+  const A=win.length*.01;
+  if(A<area[0]||A>area[1])continue;
+  if(!ice)return{pizzas:P,ice:null};
+  // 冰淇淋要放在「會擋掉一部分答案，但不會全擋」的位置
+  for(let k=0;k<80;k++){
+   const q=[rnd(edge,w-edge),rnd(edge,h-edge)];
+   if(P.some(p=>dist(p,q)<gap))continue;
+   const left=win.filter(a=>classify(dist(a,q))==='raw').length*.01;
+   if(left>=.15&&left<=A*.7)return{pizzas:P,ice:q};
+  }
+ }
+ return{pizzas:LEVEL.spare,ice:ice?[1.5,7.5]:null};
+}
+// 累積統計：存在玩家自己的瀏覽器
+const KEY='nuke-pizza-stats';
+let st={since:Date.now(),games:0,best:0,shots:0,strike:0,spare:0,miss:0,good:0,bad:0,ice:0};
+try{st={...st,...JSON.parse(localStorage.getItem(KEY)||'{}')}}catch{}
+const keep=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch{}};
+const score=()=>s.log.reduce((a,k)=>a+POINT[k],0);
+// 鏡頭範圍（公里）：平常是整張地圖，爆炸時拉遠到裝得下整個範圍環
+const HOME=[0,0,LEVEL.w,LEVEL.h];
+const zoomOut=(v,c,q=R.perfect+.15)=>[Math.min(v[0],c[0]-q),Math.min(v[1],c[1]-q),Math.max(v[2],c[0]+q),Math.max(v[3],c[1]+q)];
+const round=(n,log)=>({...makeLevel(n>=ICE_FROM),v:HOME,round:n,log,shots:0,saved:[],aim:null,last:null,shown:false,end:null});
+let s=round(1,[]),busy=false,wave=0,timer=0;
+// 第一發烤好的先收起來（saved），不受第二發影響
+const state=i=>s.saved[i]?'perfect':classify(dist(s.pizzas[i],s.last));
+const count=()=>s.pizzas.filter((p,i)=>state(i)==='perfect').length;
+const melted=()=>!!s.ice&&classify(dist(s.ice,s.last))!=='raw';
+
+// 餅皮、起司、臘腸、輻射標誌
+const LOOK={
+ fresh:['#e9c98f','#fbeebb','#e58a78','#9a7f68'],raw:['#e9c98f','#fbeebb','#e58a78','#9a7f68'],
+ perfect:['#b8691f','#ffc02e','#d92818','#2b130c'],burnt:['#2c1a12','#6b4023','#4a2413','#1c0f0a']};
+// 輻射標誌：三片 60 度的扇葉加中心圓點
+const BLADES=[90,210,330].map(m=>{const P=(r,d)=>`${(r*Math.cos(d*Math.PI/180)).toFixed(1)} ${(r*Math.sin(d*Math.PI/180)).toFixed(1)}`;
+ return `M${P(13,m-30)}L${P(39,m-30)}A39 39 0 0 1 ${P(39,m+30)}L${P(13,m+30)}A13 13 0 0 0 ${P(13,m-30)}Z`}).join('');
+function pizza(p,i,k,fs){
+ const c=LOOK[k],tops=[[0,-29],[25,15],[-25,15]];
+ const body=k==='ash'
+  ?'<path d="M-50 22Q-34-8-14-6Q0-30 18-8Q40-6 52 22Q0 38-50 22Z" fill="#8b8785"/><path d="M-30 14Q-12 2 0 6Q18-4 34 14" fill="none" stroke="#c4c0bd" stroke-width="6"/>'
+  :`<ellipse cx="9" cy="12" rx="55" ry="53" fill="#8a5320" opacity=".45"/><circle r="54" fill="${c[0]}"/><circle r="43" fill="${c[1]}"/>${tops.map(t=>`<circle cx="${t[0]}" cy="${t[1]}" r="9" fill="${c[2]}"/>`).join('')}<path d="${BLADES}" fill="${c[3]}"/><circle r="8.5" fill="${c[3]}"/>`;
+ const y=p[1]*U>760?-72:66+fs*.9;
+ return `<g transform="translate(${p[0]*U} ${p[1]*U})">${k==='perfect'?'<circle r="64" fill="none" stroke="#1f8a3b" stroke-width="9"/>':''}${body}${NAME[k]?`<text y="${y}" font-size="${fs}" stroke="#fff3d6" stroke-width="${fs*.28}" stroke-linejoin="round" paint-order="stroke">${NAME[k]}</text>`:''}</g>`;
+}
+function cone(p,k,fs){
+ const gone=k==='melt',y=p[1]*U>760?-84:66+fs*.9;
+ return `<g transform="translate(${p[0]*U} ${p[1]*U})"><ellipse cx="8" cy="50" rx="36" ry="9" fill="#8a5320" opacity=".45"/>`+(gone
+  ?'<path d="M-62 40Q-50 14-20 22Q4 4 30 20Q62 20 60 42Q10 62-62 40Z" fill="#ff9fc0"/><path d="M-22 26L34 8L40 36Z" fill="#c98232"/>'
+  :'<path d="M-27-8L0 52L27-8Z" fill="#d9943f"/><path d="M-18 10L14 20M-10 28L20 6" stroke="#9c5f1e" stroke-width="4"/><path d="M-34-6Q-40-60 0-62Q40-60 34-6Q22 8 10-3Q0 9-12-3Q-24 8-34-6Z" fill="#ff9fc0"/><path d="M-20-30Q-16-48 0-50" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round"/><circle cy="-66" r="10" fill="#d92818"/>')
+ +(k?`<text y="${y}" font-size="${fs}" stroke="#fff3d6" stroke-width="${fs*.28}" stroke-linejoin="round" paint-order="stroke">${gone?'融化':'沒融'}</text>`:'')+'</g>';
+}
+const dunes=[[90,150,260],[420,90,200],[980,480,250],[180,640,300],[640,790,280],[1130,330,180],[330,360,170],[1010,840,220]]
+ .map(([x,y,w])=>`<path d="M${x} ${y}q${w/2}-52 ${w} 0q${-w/2}-20 ${-w} 0z" fill="#d79a4e"/><path d="M${x} ${y}q${w/2}-52 ${w} 0" fill="none" stroke="#f6d394" stroke-width="5"/>`).join('');
+const cacti=[[250,250],[830,690],[1290,560],[90,470],[520,180]]
+ .map(([x,y])=>`<g transform="translate(${x} ${y})"><ellipse cx="20" cy="4" rx="34" ry="8" fill="#b87a35"/><path d="M0 0V-62M0-22H-20V-42M0-32H19V-52" fill="none" stroke="#4d7a3a" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/></g>`).join('');
+const ring=(c,r,col,w,o,dash='')=>`<circle cx="${c[0]*U}" cy="${c[1]*U}" r="${r*U}" fill="none" stroke="${col}" stroke-width="${w}" opacity="${o}" stroke-dasharray="${dash}"/>`;
+
+function rings(c,o){
+ return `<path fill-rule="evenodd" fill="#1f8a3b" opacity="${o*.3}" d="${[R.perfect,R.burnt].map(r=>`M${(c[0]-r)*U} ${c[1]*U}a${r*U} ${r*U} 0 1 0 ${2*r*U} 0a${r*U} ${r*U} 0 1 0 ${-2*r*U} 0z`).join('')}"/>`
+ +ring(c,R.perfect,'#14682a',6,o)+ring(c,R.burnt,'#b63c0c',6,o)+ring(c,R.ash,'#4d4947',6,o);
+}
+function draw(){
+ const V=s.v,mid=(V[0]+V[2])/2*U,top=V[1]*U;
+ map.setAttribute('viewBox',[V[0],V[1],V[2]-V[0],V[3]-V[1]].map(n=>n*U).join(' '));
+ const px=1/(map.getScreenCTM()?.a||.7),fs=Math.max(32,15*px);
+ let h=dunes+cacti;
+ if(s.last&&!busy)h+=rings(s.last,s.shown?1:.5);
+ h+=s.pizzas.map((p,i)=>{
+  if(s.saved[i])return''; // 已經收走
+  let k='fresh';
+  if(s.shown||busy){const d=dist(p,s.last);if(!busy||d<=wave)k=classify(d)}
+  return pizza(p,i,k,fs)}).join('');
+ if(s.ice){
+  const hit=(s.shown||busy)&&(!busy||dist(s.ice,s.last)<=wave);
+  h+=cone(s.ice,hit?(melted()?'melt':'ok'):'',fs);
+ }
+ if(busy){
+  const x=s.last[0]*U,y=s.last[1]*U,t=Math.min(1,wave/R.perfect),g=.35+t*1.1;
+  h+=`<circle cx="${x}" cy="${y}" r="${wave*U}" fill="#fff3c4" opacity="${.65*(1-t*.75)}"/>`+ring(s.last,wave,'#fff',16,.9)
+  +`<g transform="translate(${x} ${y}) scale(${g})"><path d="M-26 0Q-12-50-20-105H20Q12-50 26 0Z" fill="#f08a24"/><path d="M-90-100Q-104-150-60-160Q-46-212 0-206Q46-212 60-160Q104-150 90-100Q0-76-90-100Z" fill="#f04e1c"/><path d="M-58-122Q-62-150-34-154Q-20-188 8-184Q30-180 34-156Q0-136-58-122Z" fill="#ffc933"/><ellipse rx="66" ry="17" fill="#f6b35c"/></g>`;
+ }
+ if(s.aim&&!busy&&!s.end&&!s.shown){const w=1;
+  h+=`<g transform="translate(${s.aim[0]*U} ${s.aim[1]*U})" stroke="#d92818" stroke-width="9" fill="none" opacity="${w}"><circle r="34"/><path d="M0-56V-18M0 56V18M-56 0H-18M56 0H18"/></g>`;}
+ h+=`<g transform="translate(${V[0]*U+70} ${V[3]*U-45})"><path d="M0-12V0H200V-12M100 0V-8" fill="none" stroke="#2b130c" stroke-width="6"/><text x="100" y="-22" font-size="${fs}">2 公里</text></g>`;
+ const ask=s.shown&&!s.end&&!busy;
+ map.classList.toggle('ask',ask);
+ if(ask)h+=`<g><rect x="${mid-fs*7.6}" y="${top+24}" width="${fs*15.2}" height="${fs*2.3}" rx="${fs*.5}" fill="#d92818" stroke="#fff3d6" stroke-width="8"/><text x="${mid}" y="${top+24+fs*1.6}" font-size="${fs*1.25}" style="fill:#fff">再點一次地圖，補第二發</text></g>`;
+ if(s.end&&!busy){
+  const big={strike:['STRIKE!','#d92818'],spare:['SPARE!','#1f8a3b'],miss:['沒補到','#2b130c']}[s.end];
+  h+=`<text x="${mid}" y="${top+135}" font-size="${s.end==='miss'?110:130}" style="fill:${big[1]}" stroke="#fff3d6" stroke-width="32" stroke-linejoin="round" paint-order="stroke" transform="rotate(-3 ${mid} ${top+100})">${big[0]}</text>`;
+ }
+ map.innerHTML=h;
+}
+function panel(){
+ $('frames').innerHTML=Array.from({length:ROUNDS},(_,i)=>{
+  const k=s.log[i];
+  return `<li class="${k||(i+1===s.round?'now':'')}" aria-label="第 ${i+1} 題：${k?WORD[k]:i+1===s.round?'進行中':'還沒開始'}">${k?MARK[k]:i+1}</li>`}).join('');
+ const last=s.round===ROUNDS;
+ $('fire').disabled=busy||(!s.end&&(!s.aim||s.shown));
+ $('fire').textContent=s.end&&!busy?(last?'看結果':'下一題'):!busy&&(!s.aim||s.shown)?'先點地圖':s.shots-(busy?1:0)>0?'補一發':'引爆';
+ const res=s.last&&!busy&&s.shown;
+ $('list').innerHTML=s.pizzas.map((p,i)=>`<li>${i+1} 號披薩：${s.saved[i]||res?NAME[state(i)]:'還沒烤'}</li>`).join('')+(s.ice?`<li>冰淇淋：${res&&melted()?'融化':'沒融'}</li>`:'');
+ $('msg').textContent=busy?'加熱中…'
+  :s.end==='strike'?'一發全部完美。'
+  :s.end==='spare'?'補一發，全部完美。'
+  :s.end==='miss'?(melted()?'冰淇淋融了':`最後 ${count()} 個完美`)+(last?'，來看結果。':'，直接下一題。')
+  :s.shown?(melted()
+    ?(count()===s.pizzas.length?'披薩都收走了，但冰淇淋融了。再點地圖，避開冰淇淋補一發。':`冰淇淋融了，${count()} 個完美的先收走。再點地圖補一發。`)
+    :count()?`${count()} 個完美，收走了。再點地圖，把剩下的烤熟。`:'一個都沒中。再點地圖補一發。')
+  :s.aim?(s.saved.length&&s.saved.every(Boolean)?'別碰到冰淇淋就過關。按紅色按鈕補一發。':'按紅色按鈕引爆。')
+  :s.ice?'這題別讓冰淇淋融化。先點地圖選爆點。':'先點地圖選爆點。';
+ if(s.over){
+  const n=score(),num=k=>s.log.filter(x=>x===k).length;
+  $('prize').innerHTML=pizza([0,0],0,n>=RANKS[1][0]?'perfect':'burnt',0).replace(/<text.*?<\/text>/,'');
+  $('rank').textContent=RANKS.find(k=>n>=k[0])[1];
+  $('total').textContent=`Strike ${num('strike')} 次，Spare ${num('spare')} 次，失手 ${num('miss')} 次`;
+  $('each').textContent=`${n} 分，滿分 ${ROUNDS*POINT.strike} 分`;
+  const d=new Date(st.since);
+  $('since').textContent=`從 ${d.getFullYear()}/${d.getMonth()+1}/${d.getDate()} 玩到現在`;
+  $('sum').innerHTML=[['玩了幾輪',st.games],['最高分',st.best],['用掉核彈',st.shots],['Strike',st.strike],['Spare',st.spare],['失手',st.miss],['烤好的披薩',st.good],['毀掉的披薩',st.bad],['融化的冰淇淋',st.ice]].map(([a,b])=>`<div><dt>${a}</dt><dd>${+b}</dd></div>`).join('');
+  if(!$('end').open)$('end').showModal();
+ }else if($('end').open)$('end').close();
+}
+const render=()=>{draw();panel()};
+function setAim(x,y){
+ if(busy||s.end)return;
+ if(s.shown)s.saved=s.pizzas.map((p,i)=>state(i)==='perfect');
+ // 可點範圍＝實際看得到的沙漠
+ const k=map.getScreenCTM().a*U*2,cx=(s.v[0]+s.v[2])/2,cy=(s.v[1]+s.v[3])/2,hx=map.clientWidth/k,hy=map.clientHeight/k;
+ s.aim=[Math.min(cx+hx,Math.max(cx-hx,x)),Math.min(cy+hy,Math.max(cy-hy,y))];s.shown=false;render();
+}
+function at(e){
+ const q=new DOMPoint(e.clientX,e.clientY).matrixTransform(map.getScreenCTM().inverse());setAim(q.x/U,q.y/U);
+}
+let drag=false;
+map.addEventListener('pointerdown',e=>{if(e.button)return;drag=true;map.setPointerCapture(e.pointerId);at(e)});
+map.addEventListener('pointermove',e=>{if(drag)at(e)});
+for(const n of['pointerup','pointercancel'])map.addEventListener(n,()=>drag=false);
+map.addEventListener('keydown',e=>{
+ const m={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
+ if(m){e.preventDefault();const a=s.aim||[7,4.5],k=e.shiftKey?.5:.1;setAim(a[0]+m[0]*k,a[1]+m[1]*k)}
+ if(e.key==='Enter'){e.preventDefault();fire()}
+});
+function advance(){
+ clearTimeout(timer);
+ if(!s.end||s.over)return;
+ if(s.round<ROUNDS)s=round(s.round+1,s.log);else{s.over=true;st.games++;st.best=Math.max(st.best,score());keep()}
+ render();
+}
+const wait=()=>{clearTimeout(timer);timer=setTimeout(advance,PAUSE)};
+function fire(){
+ if(s.end&&!busy)return advance();
+ if(busy||!s.aim||s.shown)return;
+ drag=false;s.last=[...s.aim];s.shots++;
+ const done=()=>{
+  busy=false;s.shown=true;
+  st.shots++;if(melted())st.ice++;
+  s.pizzas.forEach((p,i)=>{if(s.saved[i])return;const k=state(i);if(k==='perfect')st.good++;else if(k!=='raw')st.bad++});
+  const ok=count()===s.pizzas.length&&!melted();
+  if(ok||s.shots>1){s.end=!ok?'miss':s.shots>1?'spare':'strike';s.log=[...s.log,s.end];st[s.end]++;wait()}
+  keep();
+  render();
+ };
+ const from=s.v,to=zoomOut(from,s.last);
+ if(still){s.v=to;return done()}
+ busy=true;wave=0;render();
+ const t0=performance.now();
+ const step=t=>{const q=Math.min(1,Math.max(0,(t-t0)/1300));wave=R.perfect*q; // 衝擊波停在完美範圍的外緣
+  const z=1-(1-Math.min(1,q*2))**2;s.v=from.map((a,i)=>a+(to[i]-a)*z);
+  if(q<1){draw();requestAnimationFrame(step)}else done()};
+ requestAnimationFrame(step);
+}
+$('fire').addEventListener('click',fire);
+$('again').addEventListener('click',()=>{s=round(1,[]);render()});
+$('end').addEventListener('cancel',e=>e.preventDefault());
+const ro=new ResizeObserver(()=>{if(!busy)draw()});ro.observe(map);
+const hot=window.claude?.hot;
+hot?.snapshot?.(()=>({s:busy?{...s,last:null,aim:s.last,shots:s.shots-1,shown:false}:s}));
+const start=d=>{if(d?.s?.saved)s={v:HOME,...d.s};render();if(s.end&&!s.over)wait()};
+hot?.ready?hot.ready(start):start(hot?.data);
+}
+</script>
+</body>
+</html>
