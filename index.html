@@ -89,7 +89,7 @@ const NEED=[5,4,4,3,3]; // 每題要烤好幾個；比披薩數少時，會出�
 const ROUNDS=COUNTS.length,ICE_FROM=3; // 共幾題；第幾題開始有冰淇淋
 const POINT={strike:2,spare:1,miss:0},MARK={strike:'X',spare:'/',miss:'–'},WORD={strike:'Strike',spare:'Spare',miss:'失手'};
 const RANKS=[[8,'核能主廚'],[4,'還算能吃'],[0,'下次請用烤箱']]; // 最低分數與評語，滿分 10
-const PAUSE=2600; // 每題結束後停留幾毫秒再自動跳下一題
+const GUARD=900; // 結果出來後，「下一題」按鈕鎖住幾毫秒，避免連點直接跳走
 // ----------------------------------------
 const scale=Math.sqrt(BOMB.kt/BASE.kt);
 const R={ash:BASE.ash*scale,burnt:BASE.burnt*scale,perfect:BASE.perfect*scale};
@@ -170,7 +170,7 @@ const score=()=>s.log.reduce((a,k)=>a+POINT[k],0);
 const HOME=[0,0,LEVEL.w,LEVEL.h];
 const zoomOut=(v,c,q=R.perfect+.15)=>[Math.min(v[0],c[0]-q),Math.min(v[1],c[1]-q),Math.max(v[2],c[0]+q),Math.max(v[3],c[1]+q)];
 const round=(n,log)=>({ways:[],need:NEED[n-1],...(NEED[n-1]<COUNTS[n-1]?makeChoice(COUNTS[n-1],NEED[n-1]):makeLevel(COUNTS[n-1],n>=ICE_FROM)),v:HOME,round:n,log,shots:0,saved:[],aim:null,last:null,shown:false,end:null});
-let s=round(1,[]),busy=false,wave=0,timer=0;
+let s=round(1,[]),busy=false,wave=0,timer=0,locked=false;
 // 第一發烤好的先收起來（saved），不受第二發影響
 const state=i=>s.saved[i]?'perfect':classify(dist(s.pizzas[i],s.last));
 const count=()=>s.pizzas.filter((p,i)=>state(i)==='perfect').length;
@@ -252,14 +252,14 @@ function panel(){
   const k=s.log[i];
   return `<li class="${k||(i+1===s.round?'now':'')}" aria-label="第 ${i+1} 題：${k?WORD[k]:i+1===s.round?'進行中':'還沒開始'}">${k?MARK[k]:i+1}</li>`}).join('');
  const last=s.round===ROUNDS;
- $('fire').disabled=busy||(!s.end&&(!s.aim||s.shown));
+ $('fire').disabled=busy||locked||(!s.end&&(!s.aim||s.shown));
  $('fire').textContent=s.end&&!busy?(last?'看結果':'下一題'):!busy&&(!s.aim||s.shown)?'先點地圖':s.shots-(busy?1:0)>0?'補一發':'引爆';
  const res=s.last&&!busy&&s.shown;
  $('list').innerHTML=s.pizzas.map((p,i)=>`<li>${i+1} 號披薩：${s.saved[i]||res?NAME[state(i)]:'還沒烤'}</li>`).join('')+(s.ice?`<li>冰淇淋：${res&&melted()?'融化':'沒融'}</li>`:'');
  $('msg').textContent=busy?'加熱中…'
-  :s.end==='strike'?(s.need<s.pizzas.length?`一發烤好 ${count()} 個，過關。`:'一發全部完美。')
-  :s.end==='spare'?(s.need<s.pizzas.length?`補一發，湊到 ${count()} 個，過關。`:'補一發，全部完美。')
-  :s.end==='miss'?(melted()?'冰淇淋融了':`最後 ${count()} 個完美`)+(last?'，來看結果。':'，直接下一題。')
+  :s.end==='strike'?(s.need<s.pizzas.length?`一發烤好 ${count()} 個，過關！剩下的不用烤。`:'一發全部完美！')
+  :s.end==='spare'?(s.need<s.pizzas.length?`補一發，湊到 ${count()} 個，過關！`:'補一發，全部完美！')
+  :s.end==='miss'?(melted()?'冰淇淋融了':`最後 ${count()} 個完美`)+(last?'。按紅色按鈕看結果。':'，這題結束。按紅色按鈕到下一題。')
   :s.shown?(melted()
     ?(enough()?'披薩夠了，但冰淇淋融了。再點地圖，避開冰淇淋補一發。':`冰淇淋融了，${count()} 個完美的先收走。再點地圖補一發。`)
     :count()?`${count()} 個完美，收走了。再點地圖，還差 ${s.need-count()} 個。`:'一個都沒中。再點地圖補一發。')
@@ -298,12 +298,12 @@ map.addEventListener('keydown',e=>{
  if(e.key==='Enter'){e.preventDefault();fire()}
 });
 function advance(){
- clearTimeout(timer);
- if(!s.end||s.over)return;
+ if(locked||!s.end||s.over)return;
  if(s.round<ROUNDS)s=round(s.round+1,s.log);else{s.over=true;st.games++;st.best=Math.max(st.best,score());keep()}
  render();
 }
-const wait=()=>{clearTimeout(timer);timer=setTimeout(advance,s.ways.length?4500:PAUSE)};
+// 不自動跳題，由玩家自己按「下一題」
+const guard=()=>{locked=true;clearTimeout(timer);timer=setTimeout(()=>{locked=false;panel()},GUARD)};
 function fire(){
  if(s.end&&!busy)return advance();
  if(busy||!s.aim||s.shown)return;
@@ -313,7 +313,7 @@ function fire(){
   st.shots++;if(melted())st.ice++;
   s.pizzas.forEach((p,i)=>{if(s.saved[i])return;const k=state(i);if(k==='perfect')st.good++;else if(k!=='raw')st.bad++});
   const ok=enough()&&!melted();
-  if(ok||s.shots>1){s.end=!ok?'miss':s.shots>1?'spare':'strike';s.log=[...s.log,s.end];st[s.end]++;wait()}
+  if(ok||s.shots>1){s.end=!ok?'miss':s.shots>1?'spare':'strike';s.log=[...s.log,s.end];st[s.end]++;guard()}
   keep();
   render();
  };
@@ -332,7 +332,7 @@ $('end').addEventListener('cancel',e=>e.preventDefault());
 const ro=new ResizeObserver(()=>{if(!busy)draw()});ro.observe(map);
 const hot=window.claude?.hot;
 hot?.snapshot?.(()=>({s:busy?{...s,last:null,aim:s.last,shots:s.shots-1,shown:false}:s}));
-const start=d=>{if(d?.s?.need)s={v:HOME,...d.s};render();if(s.end&&!s.over)wait()};
+const start=d=>{if(d?.s?.need)s={v:HOME,...d.s};render()};
 hot?.ready?hot.ready(start):start(hot?.data);
 }
 </script>
