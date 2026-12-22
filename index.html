@@ -89,7 +89,6 @@ const NEED=[5,4,4,3,3]; // 每題要烤好幾個；比披薩數少時，會出�
 const ROUNDS=COUNTS.length,ICE_FROM=3; // 共幾題；第幾題開始有冰淇淋
 const POINT={strike:2,spare:1,miss:0},MARK={strike:'X',spare:'/',miss:'–'},WORD={strike:'Strike',spare:'Spare',miss:'失手'};
 const RANKS=[[8,'核能主廚'],[4,'還算能吃'],[0,'下次請用烤箱']]; // 最低分數與評語，滿分 10
-const GUARD=900; // 結果出來後，「下一題」按鈕鎖住幾毫秒，避免連點直接跳走
 // ----------------------------------------
 const scale=Math.sqrt(BOMB.kt/BASE.kt);
 const R={ash:BASE.ash*scale,burnt:BASE.burnt*scale,perfect:BASE.perfect*scale};
@@ -101,8 +100,8 @@ const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const rnd=(a,b)=>a+Math.random()*(b-a);
 // 先選一個答案爆點，再把披薩撒在它的完美環內，所以每題必定有解
 // 找出所有能一發過關的區域：回傳每塊的面積和代表點
-function findWays(P,need,ice){
- const S=.1,nx=Math.round(LEVEL.w/S)+1,ny=Math.round(LEVEL.h/S)+1,g=new Uint8Array(nx*ny),out=[];
+function findWays(P,need,ice,S=.1){
+ const nx=Math.round(LEVEL.w/S)+1,ny=Math.round(LEVEL.h/S)+1,g=new Uint8Array(nx*ny),out=[];
  for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){
   const c=[i*S,j*S];
   if(ice&&dist(c,ice)<=R.perfect)continue;
@@ -127,7 +126,9 @@ function makeChoice(count,need){
   const P=[];
   for(let k=0;k<200&&P.length<=count;k++){const p=[rnd(edge,w-edge),rnd(edge,h-edge)];if(P.every(o=>dist(o,p)>=gap))P.push(p)}
   if(P.length<=count)continue;
-  const ice=P.pop(),all=findWays(P,need,ice);
+  const ice=P.pop();
+  if(findWays(P,need,ice,.3).length<3)continue; // 先用粗格子快速淘汰
+  const all=findWays(P,need,ice);
   if(all.length<3||all.some(a=>a.area>.6))continue;
   const ways=[];
   for(const a of all.filter(a=>a.area>=.12).sort((a,b)=>b.area-a.area))if(ways.every(b=>dist(a.at,b)>=1.5))ways.push(a.at);
@@ -170,7 +171,7 @@ const score=()=>s.log.reduce((a,k)=>a+POINT[k],0);
 const HOME=[0,0,LEVEL.w,LEVEL.h];
 const zoomOut=(v,c,q=R.perfect+.15)=>[Math.min(v[0],c[0]-q),Math.min(v[1],c[1]-q),Math.max(v[2],c[0]+q),Math.max(v[3],c[1]+q)];
 const round=(n,log)=>({ways:[],need:NEED[n-1],...(NEED[n-1]<COUNTS[n-1]?makeChoice(COUNTS[n-1],NEED[n-1]):makeLevel(COUNTS[n-1],n>=ICE_FROM)),v:HOME,round:n,log,shots:0,saved:[],aim:null,last:null,shown:false,end:null});
-let s=round(1,[]),busy=false,wave=0,timer=0,locked=false;
+let s=round(1,[]),busy=false,wave=0;
 // 第一發烤好的先收起來（saved），不受第二發影響
 const state=i=>s.saved[i]?'perfect':classify(dist(s.pizzas[i],s.last));
 const count=()=>s.pizzas.filter((p,i)=>state(i)==='perfect').length;
@@ -212,18 +213,19 @@ const cacti=[[250,250],[830,690],[1290,560],[90,470],[520,180]]
  .map(([x,y])=>`<g transform="translate(${x} ${y})"><ellipse cx="20" cy="4" rx="34" ry="8" fill="#b87a35"/><path d="M0 0V-62M0-22H-20V-42M0-32H19V-52" fill="none" stroke="#4d7a3a" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/></g>`).join('');
 const ring=(c,r,col,w,o,dash='')=>`<circle cx="${c[0]*U}" cy="${c[1]*U}" r="${r*U}" fill="none" stroke="${col}" stroke-width="${w}" opacity="${o}" stroke-dasharray="${dash}"/>`;
 
-function rings(c,o){
- return `<path fill-rule="evenodd" fill="#1f8a3b" opacity="${o*.3}" d="${[R.perfect,R.burnt].map(r=>`M${(c[0]-r)*U} ${c[1]*U}a${r*U} ${r*U} 0 1 0 ${2*r*U} 0a${r*U} ${r*U} 0 1 0 ${-2*r*U} 0z`).join('')}"/>`
- +ring(c,R.perfect,'#14682a',6,o)+ring(c,R.burnt,'#b63c0c',6,o)+ring(c,R.ash,'#4d4947',6,o);
+function rings(c,o,k=1){ // k：爆炸進行到幾成，三條線一起往外擴
+ const [G,B,A]=[R.perfect*k,R.burnt*k,R.ash*k];
+ return `<path fill-rule="evenodd" fill="#1f8a3b" opacity="${o*.3}" d="${[G,B].map(r=>`M${(c[0]-r)*U} ${c[1]*U}a${r*U} ${r*U} 0 1 0 ${2*r*U} 0a${r*U} ${r*U} 0 1 0 ${-2*r*U} 0z`).join('')}"/>`
+ +ring(c,G,'#14682a',8,o)+ring(c,B,'#b63c0c',8,o)+ring(c,A,'#4d4947',6,o);
 }
 function draw(){
  const V=s.v,mid=(V[0]+V[2])/2*U,top=V[1]*U;
  map.setAttribute('viewBox',[V[0],V[1],V[2]-V[0],V[3]-V[1]].map(n=>n*U).join(' '));
  const px=1/(map.getScreenCTM()?.a||.7),fs=Math.max(32,15*px);
  let h=dunes+cacti;
- if(s.last&&!busy)h+=rings(s.last,s.shown?1:.5);
+ if(atEnd()&&!bonus())h+=rings(s.last,1); // 還有一發可打時不顯示範圍，避免變太簡單
  h+=s.pizzas.map((p,i)=>{
-  if(s.saved[i])return atEnd()?`<g opacity=".45">${pizza(p,i,'perfect',fs)}</g>`:''; // 已經收走，結束時半透明放回來對照
+  if(s.saved[i])return''; // 已經收走
   let k='fresh';
   if(s.shown||busy){const d=dist(p,s.last);if(!busy||d<=wave)k=classify(d)}
   return pizza(p,i,k,fs)}).join('');
@@ -233,13 +235,12 @@ function draw(){
  }
  if(busy){
   const x=s.last[0]*U,y=s.last[1]*U,t=Math.min(1,wave/R.perfect),g=.35+t*1.1;
-  h+=`<circle cx="${x}" cy="${y}" r="${wave*U}" fill="#fff3c4" opacity="${.65*(1-t*.75)}"/>`+ring(s.last,wave,'#fff',16,.9)
+  h+=rings(s.last,1,t)
   +`<g transform="translate(${x} ${y}) scale(${g})"><path d="M-26 0Q-12-50-20-105H20Q12-50 26 0Z" fill="#f08a24"/><path d="M-90-100Q-104-150-60-160Q-46-212 0-206Q46-212 60-160Q104-150 90-100Q0-76-90-100Z" fill="#f04e1c"/><path d="M-58-122Q-62-150-34-154Q-20-188 8-184Q30-180 34-156Q0-136-58-122Z" fill="#ffc933"/><ellipse rx="66" ry="17" fill="#f6b35c"/></g>`;
  }
  if(s.aim&&!busy&&!s.shown){const w=1;
   h+=`<g transform="translate(${s.aim[0]*U} ${s.aim[1]*U})" stroke="#d92818" stroke-width="9" fill="none" opacity="${w}"><circle r="34"/><path d="M0-56V-18M0 56V18M-56 0H-18M56 0H18"/></g>`;}
  h+=`<g transform="translate(${V[0]*U+70} ${V[3]*U-45})"><path d="M0-12V0H200V-12M100 0V-8" fill="none" stroke="#2b130c" stroke-width="6"/><text x="100" y="-22" font-size="${fs}">2 公里</text></g>`;
- if(atEnd()&&!bonus())for(const w of s.ways)if(dist(w,s.last)>1)h+=`<g transform="translate(${w[0]*U} ${w[1]*U})"><circle r="30" fill="#fff3d6" opacity=".85"/><path d="M-20 0H20M0-20V20" stroke="#1f8a3b" stroke-width="9" stroke-linecap="round"/><text y="${34+fs*.85}" font-size="${fs*.9}" style="fill:#14682a" stroke="#fff3d6" stroke-width="${fs*.28}" stroke-linejoin="round" paint-order="stroke">也可以打這</text></g>`;
  h+=`<text x="${V[2]*U-40}" y="${V[3]*U-45}" font-size="${fs}" style="text-anchor:end">目標：${s.need<s.pizzas.length?`${s.pizzas.length} 個烤好 ${s.need} 個`:`${s.need} 個全熟`}</text>`;
  const more=atEnd()&&bonus(),ask=s.shown&&!s.end&&!busy||more;
  map.classList.toggle('ask',ask);
@@ -257,7 +258,7 @@ function panel(){
   const k=s.log[i];
   return `<li class="${k||(i+1===s.round?'now':'')}" aria-label="第 ${i+1} 題：${k?WORD[k]:i+1===s.round?'進行中':'還沒開始'}">${k?MARK[k]:i+1}</li>`}).join('');
  const last=s.round===ROUNDS;
- $('fire').disabled=busy||locked||(!atEnd()&&(!s.aim||s.shown));
+ $('fire').disabled=busy||(!atEnd()&&(!s.aim||s.shown));
  $('fire').textContent=atEnd()?(last?'看結果':'下一題'):!busy&&(!s.aim||s.shown)?'先點地圖':s.shots-(busy?1:0)>0?(s.end?'再炸一發':'補一發'):'引爆';
  const res=s.last&&!busy&&s.shown;
  $('list').innerHTML=s.pizzas.map((p,i)=>`<li>${i+1} 號披薩：${s.saved[i]||res?NAME[state(i)]:'還沒烤'}</li>`).join('')+(s.ice?`<li>冰淇淋：${res&&melted()?'融化':'沒融'}</li>`:'');
@@ -286,7 +287,7 @@ function panel(){
 }
 const render=()=>{draw();panel()};
 function setAim(x,y){
- if(busy||locked||(s.end&&s.shown&&!bonus()))return;
+ if(busy||(s.end&&s.shown&&!bonus()))return;
  if(s.shown)s.saved=s.pizzas.map((p,i)=>state(i)==='perfect');
  // 可點範圍＝實際看得到的沙漠
  const k=map.getScreenCTM().a*U*2,cx=(s.v[0]+s.v[2])/2,cy=(s.v[1]+s.v[3])/2,hx=map.clientWidth/k,hy=map.clientHeight/k;
@@ -305,12 +306,10 @@ map.addEventListener('keydown',e=>{
  if(e.key==='Enter'){e.preventDefault();fire()}
 });
 function advance(){
- if(locked||!atEnd()||s.over)return;
+ if(!atEnd()||s.over)return;
  if(s.round<ROUNDS)s=round(s.round+1,s.log);else{s.over=true;st.games++;st.best=Math.max(st.best,score());keep()}
  render();
 }
-// 不自動跳題，由玩家自己按「下一題」
-const guard=()=>{locked=true;clearTimeout(timer);timer=setTimeout(()=>{locked=false;panel()},GUARD)};
 function fire(){
  if(atEnd())return advance();
  if(busy||!s.aim||s.shown)return;
@@ -320,8 +319,8 @@ function fire(){
   st.shots++;if(melted())st.ice++;
   s.pizzas.forEach((p,i)=>{if(s.saved[i])return;const k=state(i);if(k==='perfect')st.good++;else if(k!=='raw')st.bad++});
   const ok=enough()&&!melted();
-  if(s.end)guard(); // 加碼那一發：成績已經定了
-  else if(ok||s.shots>1){s.end=!ok?'miss':s.shots>1?'spare':'strike';s.log=[...s.log,s.end];st[s.end]++;guard()}
+  if(!s.end&&(ok||s.shots>1)){ // 加碼那一發不再計分
+   s.end=!ok?'miss':s.shots>1?'spare':'strike';s.log=[...s.log,s.end];st[s.end]++}
   keep();
   render();
  };
