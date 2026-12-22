@@ -45,7 +45,7 @@ header p{margin:0;flex:1 1 260px;line-height:1.35}
 <header>
 <h1>核爆披薩</h1>
 <ol id="frames" aria-label="五題成績"></ol>
-<p>選一個爆點，讓五個披薩都剛好烤熟。太近會化灰，太遠會沒熟。每題兩發。</p>
+<p>選一個爆點，讓披薩都剛好烤熟。太近會化灰，太遠會沒熟。每題兩發。</p>
 </header>
 <svg id="map" viewBox="0 0 1400 900" tabindex="0" role="application" aria-label="沙漠地圖。點擊選擇爆點，也可以用方向鍵移動。"></svg>
 <style>
@@ -79,12 +79,13 @@ dialog button{margin-top:12px;background:var(--red);color:#fff;border:0;border-r
 <script>
 {
 // ---- 可調整的數值（距離單位：公里）----
-const LEVEL={w:14,h:9,count:5,gap:1.5,edge:.8,
+const LEVEL={w:14,h:9,gap:1.5,edge:.8,
  area:[.15,.5],roomy:[.35,1.2], // 能全中的爆點面積（平方公里），越小越難
  spare:[[12.2,2.1],[6,4.5],[6.7,2.7],[11.2,7.5],[10.7,1.8]]};
 const BOMB={kt:21};
 const BASE={kt:21,ash:1,burnt:3,perfect:4};
-const ROUNDS=5,ICE_FROM=3; // 共幾題；第幾題開始有冰淇淋
+const COUNTS=[5,4,4,3,3]; // 每題的披薩數：越少越難看出圓心
+const ROUNDS=COUNTS.length,ICE_FROM=3; // 共幾題；第幾題開始有冰淇淋
 const POINT={strike:2,spare:1,miss:0},MARK={strike:'X',spare:'/',miss:'–'},WORD={strike:'Strike',spare:'Spare',miss:'失手'};
 const RANKS=[[8,'核能主廚'],[4,'還算能吃'],[0,'下次請用烤箱']]; // 最低分數與評語，滿分 10
 const PAUSE=2600; // 每題結束後停留幾毫秒再自動跳下一題
@@ -98,8 +99,8 @@ const $=i=>document.getElementById(i),map=$('map'),U=100;
 const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const rnd=(a,b)=>a+Math.random()*(b-a);
 // 先選一個答案爆點，再把披薩撒在它的完美環內，所以每題必定有解
-function makeLevel(ice){
- const {w,h,count,gap,edge}=LEVEL,area=ice?LEVEL.roomy:LEVEL.area,m=(R.perfect-R.burnt)*.1;
+function makeLevel(count,ice){
+ const {w,h,gap,edge}=LEVEL,area=ice?LEVEL.roomy:LEVEL.area,m=(R.perfect-R.burnt)*.1;
  for(let t=0;t<3000;t++){
   const c=[rnd(2.5,w-2.5),rnd(2,h-2)],P=[];
   for(let k=0;k<60&&P.length<count;k++){
@@ -117,10 +118,10 @@ function makeLevel(ice){
    const q=[rnd(edge,w-edge),rnd(edge,h-edge)];
    if(P.some(p=>dist(p,q)<gap))continue;
    const left=win.filter(a=>classify(dist(a,q))==='raw').length*.01;
-   if(left>=.15&&left<=A*.7)return{pizzas:P,ice:q};
+   if(left>=LEVEL.area[0]&&left<=Math.min(LEVEL.area[1],A*.7))return{pizzas:P,ice:q};
   }
  }
- return{pizzas:LEVEL.spare,ice:ice?[1.5,7.5]:null};
+ return{pizzas:LEVEL.spare.slice(0,count),ice:ice?[1.5,7.5]:null};
 }
 // 累積統計：存在玩家自己的瀏覽器
 const KEY='nuke-pizza-stats';
@@ -131,7 +132,7 @@ const score=()=>s.log.reduce((a,k)=>a+POINT[k],0);
 // 鏡頭範圍（公里）：平常是整張地圖，爆炸時拉遠到裝得下整個範圍環
 const HOME=[0,0,LEVEL.w,LEVEL.h];
 const zoomOut=(v,c,q=R.perfect+.15)=>[Math.min(v[0],c[0]-q),Math.min(v[1],c[1]-q),Math.max(v[2],c[0]+q),Math.max(v[3],c[1]+q)];
-const round=(n,log)=>({...makeLevel(n>=ICE_FROM),v:HOME,round:n,log,shots:0,saved:[],aim:null,last:null,shown:false,end:null});
+const round=(n,log)=>({...makeLevel(COUNTS[n-1],n>=ICE_FROM),v:HOME,round:n,log,shots:0,saved:[],aim:null,last:null,shown:false,end:null});
 let s=round(1,[]),busy=false,wave=0,timer=0;
 // 第一發烤好的先收起來（saved），不受第二發影響
 const state=i=>s.saved[i]?'perfect':classify(dist(s.pizzas[i],s.last));
