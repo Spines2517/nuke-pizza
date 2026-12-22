@@ -10,7 +10,7 @@
 <meta property="og:title" content="核爆披薩">
 <meta property="og:description" content="用核彈把披薩烤到剛剛好！選一個爆點、按下紅色按鈕：太近會化灰，太遠會沒熟。每題兩發，一發全中是 Strike，補中是 Spare，還要小心別融掉冰淇淋。共五題，五分鐘就能玩完。">
 <meta property="og:url" content="https://spines2517.github.io/nuke-pizza/">
-<meta property="og:image" content="https://spines2517.github.io/nuke-pizza/cover.png">
+<meta property="og:image" content="https://spines2517.github.io/nuke-pizza/cover.png?v=2">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
@@ -138,18 +138,22 @@ const state=i=>s.saved[i]?'perfect':classify(dist(s.pizzas[i],s.last));
 const count=()=>s.pizzas.filter((p,i)=>state(i)==='perfect').length;
 const melted=()=>!!s.ice&&classify(dist(s.ice,s.last))!=='raw';
 
-// 餅皮、起司、臘腸、輻射標誌
+// 雙拼披薩，排成輻射標誌：餅皮、起司口味、起司塊、紅醬口味、臘腸、中間的白色支架
 const LOOK={
- fresh:['#e9c98f','#fbeebb','#e58a78','#9a7f68'],raw:['#e9c98f','#fbeebb','#e58a78','#9a7f68'],
- perfect:['#b8691f','#ffc02e','#d92818','#2b130c'],burnt:['#2c1a12','#6b4023','#4a2413','#1c0f0a']};
-// 輻射標誌：三片 60 度的扇葉加中心圓點
-const BLADES=[90,210,330].map(m=>{const P=(r,d)=>`${(r*Math.cos(d*Math.PI/180)).toFixed(1)} ${(r*Math.sin(d*Math.PI/180)).toFixed(1)}`;
- return `M${P(13,m-30)}L${P(39,m-30)}A39 39 0 0 1 ${P(39,m+30)}L${P(13,m+30)}A13 13 0 0 0 ${P(13,m-30)}Z`}).join('');
+ fresh:['#e9c98f','#fdf0c4','#fffaf0','#e8937d','#cf6f5c','#fff'],raw:['#e9c98f','#fdf0c4','#fffaf0','#e8937d','#cf6f5c','#fff'],
+ perfect:['#b8691f','#ffc62e','#ffe891','#cf2b15','#8a160b','#fff'],burnt:['#2c1a12','#7a4a28','#935e36','#2a130b','#120806','#c9beb4']};
+const at2=(r,d)=>`${(r*Math.cos(d*Math.PI/180)).toFixed(1)} ${(r*Math.sin(d*Math.PI/180)).toFixed(1)}`;
+const spots=(list,r)=>list.map(([q,d])=>{const [x,y]=at2(q,d).split(' ');return `<circle cx="${x}" cy="${y}" r="${r}"/>`}).join('');
+const RED=[90,210,330],CHEESE=[30,150,270];
+const BLADES=RED.map(m=>`M${at2(16,m-30)}L${at2(43,m-30)}A43 43 0 0 1 ${at2(43,m+30)}L${at2(16,m+30)}A16 16 0 0 0 ${at2(16,m-30)}Z`).join('');
+const PEPPERONI=spots(RED.flatMap(m=>[[24,m],[35,m-16],[35,m+16]]),5.2);
+const BLOBS=spots(CHEESE.flatMap(m=>[[25,m+4],[36,m-15],[34,m+15]]),4.6);
+const LEGS=spots(RED.map(m=>[6.5,m]),2.1);
 function pizza(p,i,k,fs){
- const c=LOOK[k],tops=[[0,-29],[25,15],[-25,15]];
+ const c=LOOK[k];
  const body=k==='ash'
   ?'<path d="M-50 22Q-34-8-14-6Q0-30 18-8Q40-6 52 22Q0 38-50 22Z" fill="#8b8785"/><path d="M-30 14Q-12 2 0 6Q18-4 34 14" fill="none" stroke="#c4c0bd" stroke-width="6"/>'
-  :`<ellipse cx="9" cy="12" rx="55" ry="53" fill="#8a5320" opacity=".45"/><circle r="54" fill="${c[0]}"/><circle r="43" fill="${c[1]}"/>${tops.map(t=>`<circle cx="${t[0]}" cy="${t[1]}" r="9" fill="${c[2]}"/>`).join('')}<path d="${BLADES}" fill="${c[3]}"/><circle r="8.5" fill="${c[3]}"/>`;
+  :`<ellipse cx="9" cy="12" rx="55" ry="53" fill="#8a5320" opacity=".45"/><circle r="54" fill="${c[0]}"/><circle r="43" fill="${c[1]}"/><g fill="${c[2]}">${BLOBS}</g><path d="${BLADES}" fill="${c[3]}"/><g fill="${c[4]}">${PEPPERONI}</g><circle r="12" fill="${c[5]}" stroke="#9b8f86" stroke-width="2"/><g fill="#b5aaa1">${LEGS}</g>`;
  const y=p[1]*U>760?-72:66+fs*.9;
  return `<g transform="translate(${p[0]*U} ${p[1]*U})">${k==='perfect'?'<circle r="64" fill="none" stroke="#1f8a3b" stroke-width="9"/>':''}${body}${NAME[k]?`<text y="${y}" font-size="${fs}" stroke="#fff3d6" stroke-width="${fs*.28}" stroke-linejoin="round" paint-order="stroke">${NAME[k]}</text>`:''}</g>`;
 }
