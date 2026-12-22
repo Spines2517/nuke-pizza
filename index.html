@@ -84,7 +84,8 @@ const LEVEL={w:14,h:9,gap:1.5,edge:.8,
  spare:[[12.2,2.1],[6,4.5],[6.7,2.7],[11.2,7.5],[10.7,1.8]]};
 const BOMB={kt:21};
 const BASE={kt:21,ash:1,burnt:3,perfect:4};
-const COUNTS=[5,4,4,3,3]; // 每題的披薩數：越少越難看出圓心
+const COUNTS=[5,4,4,5,5]; // 每題的披薩數
+const NEED=[5,4,4,3,3]; // 每題要烤好幾個；比披薩數少時，會出「至少三種過法」的題目
 const ROUNDS=COUNTS.length,ICE_FROM=3; // 共幾題；第幾題開始有冰淇淋
 const POINT={strike:2,spare:1,miss:0},MARK={strike:'X',spare:'/',miss:'–'},WORD={strike:'Strike',spare:'Spare',miss:'失手'};
 const RANKS=[[8,'核能主廚'],[4,'還算能吃'],[0,'下次請用烤箱']]; // 最低分數與評語，滿分 10
@@ -99,6 +100,42 @@ const $=i=>document.getElementById(i),map=$('map'),U=100;
 const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const rnd=(a,b)=>a+Math.random()*(b-a);
 // 先選一個答案爆點，再把披薩撒在它的完美環內，所以每題必定有解
+// 找出所有能一發過關的區域：回傳每塊的面積和代表點
+function findWays(P,need,ice){
+ const S=.1,nx=Math.round(LEVEL.w/S)+1,ny=Math.round(LEVEL.h/S)+1,g=new Uint8Array(nx*ny),out=[];
+ for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){
+  const c=[i*S,j*S];
+  if(ice&&dist(c,ice)<=R.perfect)continue;
+  let n=0;for(const p of P)if(classify(dist(p,c))==='perfect')n++;
+  if(n>=need)g[j*nx+i]=1;
+ }
+ for(let k=0;k<g.length;k++)if(g[k]){
+  const todo=[k],cells=[];g[k]=0;
+  while(todo.length){
+   const q=todo.pop(),i=q%nx,j=(q-i)/nx;cells.push([i*S,j*S]);
+   for(let b=-1;b<2;b++)for(let a=-1;a<2;a++){const u=i+a,v=j+b,m=v*nx+u;if(u>=0&&u<nx&&v>=0&&v<ny&&g[m]){g[m]=0;todo.push(m)}}
+  }
+  const mid=[0,1].map(d=>cells.reduce((s,c)=>s+c[d],0)/cells.length);
+  out.push({area:cells.length*S*S,at:cells.reduce((a,c)=>dist(c,mid)<dist(a,mid)?c:a)});
+ }
+ return out;
+}
+// 自選題：披薩隨便撒，留下「至少三塊分得夠開、每塊都不會太小或太大」的題目
+function makeChoice(count,need){
+ const {w,h,gap,edge}=LEVEL;
+ for(let t=0;t<900;t++){
+  const P=[];
+  for(let k=0;k<200&&P.length<=count;k++){const p=[rnd(edge,w-edge),rnd(edge,h-edge)];if(P.every(o=>dist(o,p)>=gap))P.push(p)}
+  if(P.length<=count)continue;
+  const ice=P.pop(),all=findWays(P,need,ice);
+  if(all.length<3||all.some(a=>a.area>.6))continue;
+  const ways=[];
+  for(const a of all.filter(a=>a.area>=.12).sort((a,b)=>b.area-a.area))if(ways.every(b=>dist(a.at,b)>=1.5))ways.push(a.at);
+  if(ways.length>=3)return{pizzas:P,ice,ways};
+ }
+ return SPARE_CHOICE;
+}
+const SPARE_CHOICE={"pizzas":[[6.56,4.16],[2.26,6.88],[4.5,2.01],[7.46,5.87],[7.69,1.97]],"ice":[12.26,7.6],"ways":[[4.6,4],[3.7,5.6],[10.3,3.8]]};
 function makeLevel(count,ice){
  const {w,h,gap,edge}=LEVEL,area=ice?LEVEL.roomy:LEVEL.area,m=(R.perfect-R.burnt)*.1;
  for(let t=0;t<3000;t++){
@@ -132,11 +169,12 @@ const score=()=>s.log.reduce((a,k)=>a+POINT[k],0);
 // 鏡頭範圍（公里）：平常是整張地圖，爆炸時拉遠到裝得下整個範圍環
 const HOME=[0,0,LEVEL.w,LEVEL.h];
 const zoomOut=(v,c,q=R.perfect+.15)=>[Math.min(v[0],c[0]-q),Math.min(v[1],c[1]-q),Math.max(v[2],c[0]+q),Math.max(v[3],c[1]+q)];
-const round=(n,log)=>({...makeLevel(COUNTS[n-1],n>=ICE_FROM),v:HOME,round:n,log,shots:0,saved:[],aim:null,last:null,shown:false,end:null});
+const round=(n,log)=>({ways:[],need:NEED[n-1],...(NEED[n-1]<COUNTS[n-1]?makeChoice(COUNTS[n-1],NEED[n-1]):makeLevel(COUNTS[n-1],n>=ICE_FROM)),v:HOME,round:n,log,shots:0,saved:[],aim:null,last:null,shown:false,end:null});
 let s=round(1,[]),busy=false,wave=0,timer=0;
 // 第一發烤好的先收起來（saved），不受第二發影響
 const state=i=>s.saved[i]?'perfect':classify(dist(s.pizzas[i],s.last));
 const count=()=>s.pizzas.filter((p,i)=>state(i)==='perfect').length;
+const enough=()=>count()>=s.need;
 const melted=()=>!!s.ice&&classify(dist(s.ice,s.last))!=='raw';
 
 // 雙拼披薩，排成輻射標誌：餅皮、起司口味、起司塊、紅醬口味、臘腸、中間的白色支架
@@ -198,6 +236,8 @@ function draw(){
  if(s.aim&&!busy&&!s.end&&!s.shown){const w=1;
   h+=`<g transform="translate(${s.aim[0]*U} ${s.aim[1]*U})" stroke="#d92818" stroke-width="9" fill="none" opacity="${w}"><circle r="34"/><path d="M0-56V-18M0 56V18M-56 0H-18M56 0H18"/></g>`;}
  h+=`<g transform="translate(${V[0]*U+70} ${V[3]*U-45})"><path d="M0-12V0H200V-12M100 0V-8" fill="none" stroke="#2b130c" stroke-width="6"/><text x="100" y="-22" font-size="${fs}">2 公里</text></g>`;
+ if(s.end&&!busy)for(const w of s.ways)if(dist(w,s.last)>1)h+=`<g transform="translate(${w[0]*U} ${w[1]*U})"><circle r="30" fill="#fff3d6" opacity=".85"/><path d="M-20 0H20M0-20V20" stroke="#1f8a3b" stroke-width="9" stroke-linecap="round"/><text y="${34+fs*.85}" font-size="${fs*.9}" style="fill:#14682a" stroke="#fff3d6" stroke-width="${fs*.28}" stroke-linejoin="round" paint-order="stroke">也可以打這</text></g>`;
+ h+=`<text x="${V[2]*U-40}" y="${V[3]*U-45}" font-size="${fs}" style="text-anchor:end">目標：${s.need<s.pizzas.length?`${s.pizzas.length} 個烤好 ${s.need} 個`:`${s.need} 個全熟`}</text>`;
  const ask=s.shown&&!s.end&&!busy;
  map.classList.toggle('ask',ask);
  if(ask)h+=`<g><rect x="${mid-fs*7.6}" y="${top+24}" width="${fs*15.2}" height="${fs*2.3}" rx="${fs*.5}" fill="#d92818" stroke="#fff3d6" stroke-width="8"/><text x="${mid}" y="${top+24+fs*1.6}" font-size="${fs*1.25}" style="fill:#fff">再點一次地圖，補第二發</text></g>`;
@@ -217,14 +257,14 @@ function panel(){
  const res=s.last&&!busy&&s.shown;
  $('list').innerHTML=s.pizzas.map((p,i)=>`<li>${i+1} 號披薩：${s.saved[i]||res?NAME[state(i)]:'還沒烤'}</li>`).join('')+(s.ice?`<li>冰淇淋：${res&&melted()?'融化':'沒融'}</li>`:'');
  $('msg').textContent=busy?'加熱中…'
-  :s.end==='strike'?'一發全部完美。'
-  :s.end==='spare'?'補一發，全部完美。'
+  :s.end==='strike'?(s.need<s.pizzas.length?`一發烤好 ${count()} 個，過關。`:'一發全部完美。')
+  :s.end==='spare'?(s.need<s.pizzas.length?`補一發，湊到 ${count()} 個，過關。`:'補一發，全部完美。')
   :s.end==='miss'?(melted()?'冰淇淋融了':`最後 ${count()} 個完美`)+(last?'，來看結果。':'，直接下一題。')
   :s.shown?(melted()
-    ?(count()===s.pizzas.length?'披薩都收走了，但冰淇淋融了。再點地圖，避開冰淇淋補一發。':`冰淇淋融了，${count()} 個完美的先收走。再點地圖補一發。`)
-    :count()?`${count()} 個完美，收走了。再點地圖，把剩下的烤熟。`:'一個都沒中。再點地圖補一發。')
-  :s.aim?(s.saved.length&&s.saved.every(Boolean)?'別碰到冰淇淋就過關。按紅色按鈕補一發。':'按紅色按鈕引爆。')
-  :s.ice?'這題別讓冰淇淋融化。先點地圖選爆點。':'先點地圖選爆點。';
+    ?(enough()?'披薩夠了，但冰淇淋融了。再點地圖，避開冰淇淋補一發。':`冰淇淋融了，${count()} 個完美的先收走。再點地圖補一發。`)
+    :count()?`${count()} 個完美，收走了。再點地圖，還差 ${s.need-count()} 個。`:'一個都沒中。再點地圖補一發。')
+  :s.aim?(s.saved.filter(Boolean).length>=s.need?'別碰到冰淇淋就過關。按紅色按鈕補一發。':'按紅色按鈕引爆。')
+  :s.need<s.pizzas.length?`烤好任 ${s.need} 個就過關，別融掉冰淇淋。先點地圖選爆點。`:s.ice?'這題別讓冰淇淋融化。先點地圖選爆點。':'先點地圖選爆點。';
  if(s.over){
   const n=score(),num=k=>s.log.filter(x=>x===k).length;
   $('prize').innerHTML=pizza([0,0],0,n>=RANKS[1][0]?'perfect':'burnt',0).replace(/<text.*?<\/text>/,'');
@@ -263,7 +303,7 @@ function advance(){
  if(s.round<ROUNDS)s=round(s.round+1,s.log);else{s.over=true;st.games++;st.best=Math.max(st.best,score());keep()}
  render();
 }
-const wait=()=>{clearTimeout(timer);timer=setTimeout(advance,PAUSE)};
+const wait=()=>{clearTimeout(timer);timer=setTimeout(advance,s.ways.length?4500:PAUSE)};
 function fire(){
  if(s.end&&!busy)return advance();
  if(busy||!s.aim||s.shown)return;
@@ -272,7 +312,7 @@ function fire(){
   busy=false;s.shown=true;
   st.shots++;if(melted())st.ice++;
   s.pizzas.forEach((p,i)=>{if(s.saved[i])return;const k=state(i);if(k==='perfect')st.good++;else if(k!=='raw')st.bad++});
-  const ok=count()===s.pizzas.length&&!melted();
+  const ok=enough()&&!melted();
   if(ok||s.shots>1){s.end=!ok?'miss':s.shots>1?'spare':'strike';s.log=[...s.log,s.end];st[s.end]++;wait()}
   keep();
   render();
@@ -292,7 +332,7 @@ $('end').addEventListener('cancel',e=>e.preventDefault());
 const ro=new ResizeObserver(()=>{if(!busy)draw()});ro.observe(map);
 const hot=window.claude?.hot;
 hot?.snapshot?.(()=>({s:busy?{...s,last:null,aim:s.last,shots:s.shots-1,shown:false}:s}));
-const start=d=>{if(d?.s?.saved)s={v:HOME,...d.s};render();if(s.end&&!s.over)wait()};
+const start=d=>{if(d?.s?.need)s={v:HOME,...d.s};render();if(s.end&&!s.over)wait()};
 hot?.ready?hot.ready(start):start(hot?.data);
 }
 </script>
